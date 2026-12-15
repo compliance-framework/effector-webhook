@@ -1,0 +1,19 @@
+# Opens/updates the release PR and, once it merges, tags and publishes the release.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+
+jobs:
+  release-please:
+    uses: compliance-framework/workflows/.github/workflows/release-please.yml@a7d631a9ed7e52407825e03904b15ec6715c95dc # v1.10.0
+    permissions:
+      contents: read
+    secrets: inherit
