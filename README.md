@@ -106,13 +106,17 @@ file, config reports and overlays.
   deadline. Other `4xx` are not. The agent never retries event effects; for state effects
   it retries a failed call itself (30s doubling to 1h).
 - `2xx`: `applied`, `delivered to inbox (HTTP 201)`; an `https` `Location` header becomes a
-  `receipt` link. `Clear` with `on_clear: none`: `applied`, nothing sent. A target missing
+  `receipt` link (a relative one is resolved against the endpoint's origin only, never its
+  path or query). `Clear` with `on_clear: none`: `applied`, nothing sent. A target missing
   from `endpoints`, or anything else after the attempts: `failed`, with the reason.
 - Refs: `{"last": {"webhook-id", "type", "generation", "http-status", "at"}}`.
 - `on_clear: resolve` and `revert` both send `effect.clear` (`data.on-clear` tells them
   apart). `on_stale` stays `keep`: the plugin is never told about staleness.
 - `Reconcile` re-sends only effects whose `applied.generation` is behind or whose
-  `applied.status` is `failed`, skipping what this process just delivered.
+  `applied.status` is `failed`, skipping what this process just delivered. Each re-send is
+  a single attempt (no retries inside the call), and no re-send starts once less than one
+  `timeout` plus 1s is left before the call's deadline, so the outcomes so far still
+  reach the agent. What is left is picked up by the next `Reconcile`.
 
 ## Remote configuration
 

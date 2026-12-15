@@ -64,12 +64,12 @@ func (o outcome) ok() bool { return o.err == nil && o.status >= 200 && o.status 
 // send POSTs m up to maxAttempts times. Connection errors, timeouts, 408, 425, 429 and 5xx
 // are retried after 1s, then 2s (doubling), or after Retry-After, if the wait ends before
 // ctx's deadline. Any other status ends the call.
-func (s *sender) send(ctx context.Context, m message) outcome {
+func (s *sender) send(ctx context.Context, m message, maxAttempts int) outcome {
 	wait := time.Second
 	for attempt := 1; ; attempt++ {
 		o := s.attempt(ctx, m)
 		o.attempts, o.at = attempt, s.now()
-		if o.ok() || !retryable(ctx, o) || attempt >= s.maxAttempts {
+		if o.ok() || !retryable(ctx, o) || attempt >= maxAttempts {
 			return o
 		}
 		next := wait

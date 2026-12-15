@@ -24,6 +24,10 @@ var Version = "dev"
 const (
 	effectType   = "dispatch"
 	targetScheme = "webhook-endpoint"
+
+	// reconcileMargin is the time Reconcile keeps, beyond one attempt's timeout, to return
+	// its outcomes before the call's deadline.
+	reconcileMargin = time.Second
 )
 
 // Plugin is the webhook effector.
@@ -95,22 +99,30 @@ func (p *Plugin) ValidateAction(_ context.Context, req *proto.ValidateActionRequ
 
 // Apply sends effect.apply.
 func (p *Plugin) Apply(ctx context.Context, req *proto.EffectRequest) (*proto.Result, error) {
-	res, _ := p.deliver(ctx, req, TypeApply)
+	res, _ := p.deliver(ctx, req, TypeApply, true)
 	return res, nil
 }
 
 // Clear sends effect.clear, unless on_clear is none.
 func (p *Plugin) Clear(ctx context.Context, req *proto.EffectRequest) (*proto.Result, error) {
-	res, _ := p.deliver(ctx, req, TypeClear)
+	res, _ := p.deliver(ctx, req, TypeClear, true)
 	return res, nil
 }
 
 // Reconcile re-sends only what may not have arrived: effects whose applied generation is
 // behind, or whose applied status is failed, unless this process already delivered that
 // generation and type. It returns outcomes only for the effects it sent.
+//
+// Each send is a single attempt (the agent's state retry and the next Reconcile cover
+// failures), and no send starts once the time left before ctx's deadline is under one
+// attempt's timeout plus reconcileMargin, so the outcomes so far are returned in time.
 func (p *Plugin) Reconcile(ctx context.Context, req *proto.ReconcileRequest) (*proto.ReconcileResponse, error) {
 	resp := &proto.ReconcileResponse{}
 	held := map[string]bool{}
+	p.mu.RLock()
+	s := p.sender
+	p.mu.RUnlock()
+	deadline, hasDeadline := ctx.Deadline()
 	for _, er := range req.GetEffects() {
 		eff, err := parseEffect(er.GetEffectDocument())
 		if err != nil {
@@ -121,7 +133,10 @@ func (p *Plugin) Reconcile(ctx context.Context, req *proto.ReconcileRequest) (*p
 		if ctx.Err() != nil || !owed || p.wasSent(eff.ID, sentKey(eff.Generation, eff.eventType())) {
 			continue
 		}
-		if res, sent := p.deliver(ctx, er, eff.eventType()); sent {
+		if s != nil && hasDeadline && time.Until(deadline) < s.timeout+reconcileMargin {
+			continue // keep walking: held must list every effect
+		}
+		if res, sent := p.deliver(ctx, er, eff.eventType(), false); sent {
 			resp.Outcomes = append(resp.Outcomes, &proto.ReconcileOutcome{EffectId: eff.ID, Result: res})
 		}
 	}
@@ -136,9 +151,10 @@ func (p *Plugin) Reconcile(ctx context.Context, req *proto.ReconcileRequest) (*p
 	return resp, nil
 }
 
-// deliver makes the call's POST and maps it to a Result. sent reports whether a request
-// was made. It never returns a Go error: failures are failed Results.
-func (p *Plugin) deliver(ctx context.Context, req *proto.EffectRequest, eventType string) (res *proto.Result, sent bool) {
+// deliver makes the call's POST and maps it to a Result: up to max_attempts attempts with
+// retry, else one. sent reports whether a request was made. It never returns a Go error:
+// failures are failed Results.
+func (p *Plugin) deliver(ctx context.Context, req *proto.EffectRequest, eventType string, retry bool) (res *proto.Result, sent bool) {
 	p.mu.RLock()
 	s := p.sender
 	p.mu.RUnlock()
@@ -172,7 +188,11 @@ func (p *Plugin) deliver(ctx context.Context, req *proto.EffectRequest, eventTyp
 		return failed(err.Error()), false
 	}
 	m := message{endpoint: ep, id: webhookID(eff.ID, eff.Generation, eventType), body: body}
-	o := s.send(ctx, m)
+	attempts := 1
+	if retry {
+		attempts = s.maxAttempts
+	}
+	o := s.send(ctx, m, attempts)
 	if o.ok() {
 		p.sentMu.Lock()
 		p.sent[eff.ID] = sentKey(eff.Generation, eventType)
@@ -212,14 +232,17 @@ func result(o outcome, m message, eventType string, generation int64) *proto.Res
 	return res
 }
 
-// receipt resolves a 2xx response's Location against the endpoint URL, keeping it only if
-// it is https with a host (the agent and the API drop any other link).
+// receipt resolves a 2xx response's Location against the endpoint's origin, keeping it
+// only if it is https with a host (the agent and the API drop any other link). The
+// endpoint's path, query and userinfo are never used: they may hold a credential, and the
+// link is shown in the CCF UI.
 func receipt(base *url.URL, location string) string {
 	ref, err := url.Parse(location)
 	if location == "" || err != nil {
 		return ""
 	}
-	if u := base.ResolveReference(ref); u.Scheme == "https" && u.Host != "" {
+	origin := &url.URL{Scheme: base.Scheme, Host: base.Host}
+	if u := origin.ResolveReference(ref); u.Scheme == "https" && u.Host != "" {
 		return u.String()
 	}
 	return ""

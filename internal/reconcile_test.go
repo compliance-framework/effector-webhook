@@ -2,7 +2,10 @@ package internal
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"testing"
+	"time"
 
 	"github.com/compliance-framework/agent/effector"
 	"github.com/compliance-framework/agent/effector/proto"
@@ -134,6 +137,53 @@ func TestReconcileStopsWhenTheContextEnds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, resp.GetOutcomes())
 	assert.Empty(t, r.requests())
+}
+
+func TestReconcileSendsOnceAndReturnsBeforeTheDeadline(t *testing.T) {
+	r := newReceiver(t)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) }) // runs before the server closes
+	const owed = 6
+	for range owed {
+		r.queueFunc(func(http.ResponseWriter) { <-release }) // never answers in time
+	}
+	p, waits := newTestPlugin(t, map[string]any{"timeout": "300ms", "max_attempts": "3"})
+	var effects []*proto.EffectRequest
+	for i := range owed {
+		d := effectDoc(nil)
+		d["id"] = fmt.Sprintf("owed-%d", i)
+		effects = append(effects, request(t, d, actionConfig(r.url(), nil), "resolve"))
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	resp, err := p.Reconcile(ctx, &proto.ReconcileRequest{Effects: effects})
+	require.NoError(t, err)
+	require.NoError(t, ctx.Err(), "Reconcile returned after its deadline")
+
+	outcomes := resp.GetOutcomes()
+	require.NotEmpty(t, outcomes, "the outcomes so far are returned")
+	assert.Less(t, len(outcomes), owed, "no send starts within one timeout plus the margin of the deadline")
+	assert.Len(t, r.requests(), len(outcomes), "one attempt per effect")
+	assert.Empty(t, waits.waits(), "no in-call retry waits")
+	for _, o := range outcomes {
+		assert.Equal(t, effector.StatusFailed, o.GetResult().GetStatus())
+		assert.Contains(t, o.GetResult().GetMessage(), "after 1 attempt(s)")
+	}
+}
+
+func TestReconcileDoesNotRetryInsideTheCall(t *testing.T) {
+	r := newReceiver(t)
+	r.queue(503)
+	p, waits := newTestPlugin(t, map[string]any{"max_attempts": "3"})
+	resp, err := p.Reconcile(context.Background(), &proto.ReconcileRequest{Effects: []*proto.EffectRequest{
+		request(t, effectDoc(nil), actionConfig(r.url(), nil), "resolve"),
+	}})
+	require.NoError(t, err)
+	require.Len(t, resp.GetOutcomes(), 1)
+	assert.Equal(t, effector.StatusFailed, resp.GetOutcomes()[0].GetResult().GetStatus())
+	assert.Len(t, r.requests(), 1)
+	assert.Empty(t, waits.waits())
 }
 
 func merge(a, b map[string]any) map[string]any {

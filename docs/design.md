@@ -178,7 +178,7 @@ user-agent: ccf-effector-webhook/<version>
 
 | Outcome | `Result` |
 | --- | --- |
-| `2xx` | `applied`, message `delivered to <endpoint> (HTTP 201)`. If the response has an `https` `Location` header, it becomes link `rel: receipt` ("Open in inbox") |
+| `2xx` | `applied`, message `delivered to <endpoint> (HTTP 201)`. If the response has an `https` `Location` header, it becomes link `rel: receipt` ("Open in inbox"). A relative `Location` is resolved against the endpoint's origin only, so the endpoint's path and query (which may hold a token) never reach the link |
 | `on_clear: none` and `Clear` | `applied`, message `on_clear none: not sent`, no request |
 | Unknown endpoint (target value not in `endpoints`) | `failed`, `no endpoint "audit" in action post-to-inbox` |
 | Anything else after the attempts | `failed`, with the status, or the error and the attempt count |
@@ -201,6 +201,8 @@ user-agent: ccf-effector-webhook/<version>
 - It re-sends an effect whose `applied.generation` is older than its `generation`, or whose `applied.status` is `failed`, including `Clear` for inactive effects unless `on_clear: none`.
 - Effects already reported `applied` for their current generation are left alone, so Reconcile normally makes no HTTP calls.
 - An in-memory `sent[effect-id] = generation/type` map stops it re-sending something it delivered moments ago whose status report hasn't reached the API yet. If that guard is lost on a restart, the deterministic `webhook-id` makes the duplicate harmless.
+- Each re-send is a **single attempt**, with no retries inside the call: the agent holds the plugin for the whole Reconcile, and the agent's state retry and the next Reconcile cover failures.
+- It starts no new send once the time left before the call's deadline is under one `timeout` plus 1s, so the response with the outcomes so far gets back before the deadline.
 - It returns outcomes only for effects it sent.
 
 **Why not "re-send if the inbox lacks it":** that would mean querying the receiver, and a generic webhook has no read API. It would tie the plugin to the inbox.

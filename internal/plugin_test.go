@@ -387,6 +387,22 @@ func TestReceiptLink(t *testing.T) {
 
 	u, _ := parseURL("https://hooks.example/a/b", false)
 	assert.Equal(t, "https://hooks.example/m/1", receipt(u, "/m/1"), "a relative Location on an https endpoint")
+
+	// A relative Location resolves against the endpoint's origin only: the endpoint's path
+	// and query (fake tokens here) never reach the link.
+	const token = "fake-token-not-a-secret"
+	secret, msg := parseURL("https://hooks.example/services/T0/B0/"+token+"?token="+token, false)
+	require.Empty(t, msg)
+	for location, want := range map[string]string{
+		"#r":     "https://hooks.example#r",
+		"?x":     "https://hooks.example?x",
+		"m/1":    "https://hooks.example/m/1",
+		"../m/1": "https://hooks.example/m/1",
+	} {
+		got := receipt(secret, location)
+		assert.Equal(t, want, got, location)
+		assert.NotContains(t, got, token, location)
+	}
 }
 
 func TestFailuresWithoutRequest(t *testing.T) {
