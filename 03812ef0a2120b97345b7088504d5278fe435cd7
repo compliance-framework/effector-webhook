@@ -7,3 +7,11 @@ lisa-design:
 - Reconcile reports outcomes only when an HTTP request was made; config/endpoint failures there are left to the agent's own retry (no new information to report).
 - Errors never echo endpoint URLs or secrets (URL query may carry an ${env:}-resolved token): url.Error is unwrapped, config messages name the key only.
 - Dependencies pinned to agent v0.10.0-rc3 (api v0.23.0-rc3 indirect); x/crypto v0.60.0 and x/net v0.64.0 match effector-slack-notify's security pins.
+
+lisa-selfreview:
+pass 1 (strict):
+- [blocker] CORE-SIZE-001: ~2250 counted lines (go.sum excluded, tests counted); ~1165 non-test. Not fixable by code changes; escalated to the caller (user's ~1000 non-test limit).
+- [must-fix] CORE-TEST-001 internal/send.go describeError: timeout / deadline messages untested -> fix.
+- [should-fix] CORE-DUP-001 internal/config.go: endpointPattern repeated in actionConfigSchema; schemas not checked as JSON -> fix with a test.
+- [should-fix] CORE-NAME-001 internal/send.go outcome.hasRetry -> rename hasRetryAfter.
+- [should-fix] CORE-DOC-001 README: add webhook-timestamp tolerance advice and the forbidden env-ref case.
