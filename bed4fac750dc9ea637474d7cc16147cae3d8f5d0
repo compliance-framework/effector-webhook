@@ -1,0 +1,4 @@
+lisa-addressed:
+review pass 1 (commit bed4fac):
+- PRRT_kwDOWTJGZc7ET-Me (receipt): relative Location resolved against the endpoint origin only (scheme+host); TestReceiptLink covers #r, ?x, m/1, ../m/1 against an endpoint with a fake token in path and query.
+- PRRT_kwDOWTJGZc7ET-Ob (Reconcile): single attempt per re-send (deliver takes retry bool; send takes maxAttempts); no new send once time left < timeout + reconcileMargin (1s); tests TestReconcileSendsOnceAndReturnsBeforeTheDeadline and TestReconcileDoesNotRetryInsideTheCall. README and docs/design.md updated.
