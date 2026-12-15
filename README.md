@@ -3,7 +3,7 @@
 A generic CCF effector plugin. Each `Apply` or `Clear` makes one `POST` to a named endpoint,
 carrying the effect document and signed with [Standard Webhooks](https://www.standardwebhooks.com/)
 `v1` (HMAC-SHA256). Image: `ghcr.io/compliance-framework/effector-webhook:vX.Y.Z`; needs an
-effector-capable agent (v0.10 or later).
+effector-capable agent (v0.10.0 or later).
 
 ## Agent configuration
 

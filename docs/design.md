@@ -64,7 +64,7 @@ The layout copies `effector-slack-notify`, which is a better starting point than
 - `main.go`: `effector.Serve(internal.New())`.
 - `internal/`, `Makefile` (`build`, `test`, `lint`), `.goreleaser.yaml` (binary `plugin`, `prerelease: auto`), release-please, and the five workflow callers pinned to `compliance-framework/workflows@v1.10.0`.
 - Releases go to `ghcr.io/compliance-framework/effector-webhook:vX.Y.Z`.
-- Dependencies: `agent v0.10.0-rc3` (the `effector` SDK) and the standard library HTTP client. HMAC is short enough to implement directly, so there is no Standard Webhooks library dependency. Its tests use the spec's published test vectors.
+- Dependencies: `agent v0.10.0` (the `effector` SDK; it brings in `api v0.23.0`) and the standard library HTTP client. HMAC is short enough to implement directly, so there is no Standard Webhooks library dependency. Its tests use the spec's published test vectors.
 
 ### 2.2 Manifest
 
@@ -475,6 +475,6 @@ Tests and lint run in the foreground. local-dev's `effector-e2e` tears its stack
 
 - **Q1.** You make the initial commit on `effector-webhook` `main`.
 - **Q2.** The `demo-inbox` repo is agreed (D1). I will confirm with you right before creating it.
-- **Q3.** The work starts after effectors are merged and released, so the defaults are final api 0.23 / agent 0.10 / UI releases, not RCs.
+- **Q3.** The work starts after effectors are merged and released, so the defaults are final api 0.23 / agent 0.10 / UI releases, not RCs. api v0.23.0 and agent v0.10.0 were released on 2026-12-15; effector-webhook builds against them.
 - **Q4.** The effect label is `dispatch`.
 - **Q5 (D10).** Fix both, first: done in local-dev#142 (§4.1).
