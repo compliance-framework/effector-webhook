@@ -207,7 +207,7 @@ user-agent: ccf-effector-webhook/<version>
 
 ### 2.9 Remote configuration
 
-The plugin adds no entries to `overridable_action_config_flags` (the README says so). For each key:
+The plugin adds no entries to `overridable_action_config_flags` (the README says so). The classifier compares action config by **top-level key** (`api/pkg/agentconfig/effector_classify.go`), so an entry could only name `endpoints` as a whole (`webhook:<action>:endpoints`), never `endpoints.*.url` alone: listing it would make every endpoint's URL, secret and `allow_http` overridable together. For each part:
 
 - **`endpoints.*.url`:** changing it sends effect data, subject titles included, to another host. It is redirection and must never be safe.
 - **`endpoints.*.secret`:** a new `${env:}` reference is already `unsafe` or `forbidden` by the classifier's environment rule. Listing it would only weaken that.

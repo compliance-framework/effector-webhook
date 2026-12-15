@@ -1,0 +1,26 @@
+# Publishes :pr-<number> previews for PRs labelled `preview` (no :main previews for plugins).
+name: preview
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A merged PR's events carry the base branch as github.ref, so key PR runs by number.
+  group: preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    uses: compliance-framework/workflows/.github/workflows/preview.yml@a7d631a9ed7e52407825e03904b15ec6715c95dc # v1.10.0
+    with:
+      kind: go-plugin
+      on-main: false
+    permissions:
+      contents: read
+      packages: write
