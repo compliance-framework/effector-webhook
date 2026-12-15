@@ -4,3 +4,6 @@ pass 1 fixes:
 - CORE-DUP-001: TestDescribe checks both schemas are valid JSON and the action schema carries endpointPattern.
 - CORE-NAME-001: outcome.hasRetry renamed hasRetryAfter.
 - CORE-DOC-001: README advises rejecting stale timestamps, notes forbidden env refs, and the agent v0.10+ requirement.
+
+lisa-selfreview:
+pass 2 (strict): [should-fix] CORE-SPEC-like: describeError said 'deadline passed' for a cancelled call -> fixed (separate message + test). No other findings.
