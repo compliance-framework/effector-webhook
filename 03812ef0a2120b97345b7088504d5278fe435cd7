@@ -1,0 +1,9 @@
+lisa-design:
+- Payload passes the effect document through generically (map with json.Number), deleting only applied and, unless subject_documents, trigger.subjects[].document / trigger.event.document. Chosen over a typed struct so fields the API adds reach receivers (payload v1 is additive) and numbers keep their precision.
+- webhook-id = "msg_" + first 26 chars of lowercase unpadded base32(sha256(effect-id|generation|type)). Lowercase/no padding is our choice of encoding (design only says base32); README documents it exactly.
+- Event type follows the call (Apply -> effect.apply, Clear -> effect.clear). Reconcile derives the call with the agent's own rule (agent internal/effector/entry.go Method): Clear for cleared/disabled/removed or state inactive.
+- In-call retry: wait 1s, 2s (doubling) or Retry-After; a wait that would end after ctx's deadline is not started (call fails with a note). Without a deadline (never from the agent) waits are capped at 1m.
+- Reconcile sent-guard is in memory, keyed by effect ID -> "generation/type", recorded only on a 2xx, and pruned to the effect IDs in each ReconcileRequest (which carries every held effect), so it stays bounded.
+- Reconcile reports outcomes only when an HTTP request was made; config/endpoint failures there are left to the agent's own retry (no new information to report).
+- Errors never echo endpoint URLs or secrets (URL query may carry an ${env:}-resolved token): url.Error is unwrapped, config messages name the key only.
+- Dependencies pinned to agent v0.10.0-rc3 (api v0.23.0-rc3 indirect); x/crypto v0.60.0 and x/net v0.64.0 match effector-slack-notify's security pins.
