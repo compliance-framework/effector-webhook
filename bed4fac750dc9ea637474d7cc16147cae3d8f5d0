@@ -2,3 +2,7 @@ lisa-addressed:
 review pass 1 (commit bed4fac):
 - PRRT_kwDOWTJGZc7ET-Me (receipt): relative Location resolved against the endpoint origin only (scheme+host); TestReceiptLink covers #r, ?x, m/1, ../m/1 against an endpoint with a fake token in path and query.
 - PRRT_kwDOWTJGZc7ET-Ob (Reconcile): single attempt per re-send (deliver takes retry bool; send takes maxAttempts); no new send once time left < timeout + reconcileMargin (1s); tests TestReconcileSendsOnceAndReturnsBeforeTheDeadline and TestReconcileDoesNotRetryInsideTheCall. README and docs/design.md updated.
+
+lisa-design:
+- Reconcile re-sends with a single attempt (no in-call retries) and starts no send once time left before ctx's deadline is under one timeout + 1s margin (supersedes in-call retry for Reconcile only; Apply/Clear keep max_attempts). Human review thread PRRT_kwDOWTJGZc7ET-Ob.
+- receipt links resolve a relative Location against the endpoint origin only (scheme+host), never its path/query/userinfo. Review thread PRRT_kwDOWTJGZc7ET-Me.
