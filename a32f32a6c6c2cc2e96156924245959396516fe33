@@ -1,0 +1,2 @@
+lisa-addressed:
+pass 2: describeError distinguishes context.DeadlineExceeded from cancellation; TestTimeoutMessages covers both.
