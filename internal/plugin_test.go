@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"strings"
@@ -33,8 +34,10 @@ func TestDescribe(t *testing.T) {
 	assert.Equal(t, "webhook-endpoint", s.GetName())
 	assert.Equal(t, `^[a-z0-9][a-z0-9-]{0,62}$`, s.GetValuePattern())
 	assert.False(t, s.GetSupportsListing())
-	assert.NotEmpty(t, m.GetPluginConfigSchema())
-	assert.NotEmpty(t, c.GetActionConfigSchema())
+	for _, schema := range [][]byte{m.GetPluginConfigSchema(), c.GetActionConfigSchema()} {
+		assert.True(t, json.Valid(schema), string(schema))
+	}
+	assert.Contains(t, string(c.GetActionConfigSchema()), `"pattern": "`+endpointPattern+`"`, "the schema and the parser use the same endpoint pattern")
 }
 
 func TestConfigureRejectsBadConfig(t *testing.T) {
@@ -317,6 +320,36 @@ func TestAttemptTimeoutIsRetried(t *testing.T) {
 	assert.Equal(t, effector.StatusApplied, res.GetStatus(), res.GetMessage())
 	assert.Equal(t, "delivered to inbox (HTTP 202)", res.GetMessage())
 	assert.Equal(t, []time.Duration{time.Second}, sl.waits())
+}
+
+func TestTimeoutMessages(t *testing.T) {
+	r := newReceiver(t)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	hang := func(http.ResponseWriter) {
+		select {
+		case <-release:
+		case <-time.After(5 * time.Second):
+		}
+	}
+
+	t.Run("every attempt times out", func(t *testing.T) {
+		r.queueFunc(hang)
+		r.queueFunc(hang)
+		p, _ := newTestPlugin(t, map[string]any{"timeout": "50ms", "max_attempts": "2"})
+		res, _ := p.Apply(context.Background(), request(t, effectDoc(nil), actionConfig(r.url(), nil), "resolve"))
+		assert.Equal(t, failed("POST to inbox failed after 2 attempt(s): no response within 50ms"), &proto.Result{Status: res.GetStatus(), Message: res.GetMessage()})
+	})
+
+	t.Run("the call's deadline passes", func(t *testing.T) {
+		r.queueFunc(hang)
+		p, sl := newTestPlugin(t, map[string]any{})
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		res, _ := p.Apply(ctx, request(t, effectDoc(nil), actionConfig(r.url(), nil), "resolve"))
+		assert.Equal(t, failed("POST to inbox failed after 1 attempt(s): the call's deadline passed"), &proto.Result{Status: res.GetStatus(), Message: res.GetMessage()})
+		assert.Empty(t, sl.waits(), "no retry once the call's context is done")
+	})
 }
 
 func TestReceiptLink(t *testing.T) {

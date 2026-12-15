@@ -49,14 +49,14 @@ type message struct {
 
 // outcome is the last attempt's status (0 without a response) or error.
 type outcome struct {
-	status     int
-	err        error
-	location   string // Location header
-	retryAfter time.Duration
-	hasRetry   bool // the response had a valid Retry-After
-	attempts   int
-	at         time.Time // when the last attempt ended
-	note       string    // why retries stopped early
+	status        int
+	err           error
+	location      string // Location header
+	retryAfter    time.Duration
+	hasRetryAfter bool // the response had a valid Retry-After
+	attempts      int
+	at            time.Time // when the last attempt ended
+	note          string    // why retries stopped early
 }
 
 func (o outcome) ok() bool { return o.err == nil && o.status >= 200 && o.status < 300 }
@@ -73,7 +73,7 @@ func (s *sender) send(ctx context.Context, m message) outcome {
 			return o
 		}
 		next := wait
-		if o.hasRetry {
+		if o.hasRetryAfter {
 			next = o.retryAfter
 		}
 		deadline, hasDeadline := ctx.Deadline()
@@ -111,7 +111,7 @@ func (s *sender) attempt(ctx context.Context, m message) outcome {
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) // lets the connection be reused
 	o := outcome{status: resp.StatusCode, location: resp.Header.Get("Location")}
-	o.retryAfter, o.hasRetry = parseRetryAfter(resp.Header.Get("Retry-After"), s.now())
+	o.retryAfter, o.hasRetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), s.now())
 	return o
 }
 

@@ -2,7 +2,8 @@
 
 A generic CCF effector plugin. Each `Apply` or `Clear` makes one `POST` to a named endpoint,
 carrying the effect document and signed with [Standard Webhooks](https://www.standardwebhooks.com/)
-`v1` (HMAC-SHA256). Image: `ghcr.io/compliance-framework/effector-webhook:vX.Y.Z`.
+`v1` (HMAC-SHA256). Image: `ghcr.io/compliance-framework/effector-webhook:vX.Y.Z`; needs an
+effector-capable agent (v0.10 or later).
 
 ## Agent configuration
 
@@ -89,7 +90,8 @@ file, config reports and overlays.
 ## Headers and signature
 
 - `webhook-signature: v1,<base64(HMAC-SHA256(secret-bytes, id "." timestamp "." body))>`,
-  where `secret-bytes` is the decoded part after `whsec_`. Use any Standard Webhooks library.
+  where `secret-bytes` is the decoded part after `whsec_`. Use any Standard Webhooks library,
+  and reject stale timestamps (the spec suggests 5 minutes).
 - `webhook-timestamp`: unix seconds; it and the signature are recomputed per attempt.
 - `webhook-id`: `msg_` + the first 26 characters of the lowercase, unpadded base32 of
   `sha256(effect-id "|" generation "|" type)`. It is the same on every resend of a
@@ -119,7 +121,8 @@ action config by top-level key, so an entry could only name `endpoints` whole, m
 URL, secret and `allow_http` overridable at once; a URL change redirects effect data to
 another host.
 
-Without an entry, any overlay change to this action config is `unsafe`: an `apply_safe`
+Without an entry, any overlay change to this action config is at least `unsafe` (a new
+forbidden `${env:}` reference is `forbidden`): an `apply_safe`
 agent refuses it, but **an `apply_all` agent applies it**, so on such an agent an overlay
 can repoint an endpoint (unsafe, but applied). Run agents holding this effector with
 `apply_safe` unless every overlay author may decide where effect data goes. Overriding
