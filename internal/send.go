@@ -120,8 +120,10 @@ func (s *sender) attempt(ctx context.Context, m message) outcome {
 func describeError(ctx context.Context, err error, timeout time.Duration) error {
 	var ue *url.Error
 	switch {
-	case ctx.Err() != nil:
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return errors.New("the call's deadline passed")
+	case ctx.Err() != nil:
+		return errors.New("the call was cancelled")
 	case errors.As(err, &ue) && ue.Timeout():
 		return fmt.Errorf("no response within %s", timeout)
 	case errors.As(err, &ue):

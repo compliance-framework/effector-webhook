@@ -350,6 +350,15 @@ func TestTimeoutMessages(t *testing.T) {
 		assert.Equal(t, failed("POST to inbox failed after 1 attempt(s): the call's deadline passed"), &proto.Result{Status: res.GetStatus(), Message: res.GetMessage()})
 		assert.Empty(t, sl.waits(), "no retry once the call's context is done")
 	})
+
+	t.Run("the call is cancelled", func(t *testing.T) {
+		r.queueFunc(hang)
+		p, _ := newTestPlugin(t, map[string]any{})
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(50*time.Millisecond, cancel)
+		res, _ := p.Apply(ctx, request(t, effectDoc(nil), actionConfig(r.url(), nil), "resolve"))
+		assert.Equal(t, "POST to inbox failed after 1 attempt(s): the call was cancelled", res.GetMessage())
+	})
 }
 
 func TestReceiptLink(t *testing.T) {
