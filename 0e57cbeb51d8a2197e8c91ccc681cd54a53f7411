@@ -1,0 +1,6 @@
+lisa-addressed:
+pass 1 fixes:
+- CORE-TEST-001: TestTimeoutMessages covers "no response within <timeout>" after every attempt and "the call's deadline passed".
+- CORE-DUP-001: TestDescribe checks both schemas are valid JSON and the action schema carries endpointPattern.
+- CORE-NAME-001: outcome.hasRetry renamed hasRetryAfter.
+- CORE-DOC-001: README advises rejecting stale timestamps, notes forbidden env refs, and the agent v0.10+ requirement.
