@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/compliance-framework/effector-webhook/compare/v0.1.0...v0.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#5](https://github.com/compliance-framework/effector-webhook/issues/5)) ([8090bb3](https://github.com/compliance-framework/effector-webhook/commit/8090bb3f764922d8413a73d665f8043913dc6321))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#8](https://github.com/compliance-framework/effector-webhook/issues/8)) ([c9238fa](https://github.com/compliance-framework/effector-webhook/commit/c9238fa2be6de59f528fa646a242df6d16f80dd6))
+
 ## 0.1.0 (2026-12-15)
 
 
